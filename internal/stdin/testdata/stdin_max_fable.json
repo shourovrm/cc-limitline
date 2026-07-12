@@ -1,0 +1,46 @@
+{
+  "context_window": {
+    "context_window_size": 1000000,
+    "current_usage": {
+      "cache_creation_input_tokens": 168,
+      "cache_read_input_tokens": 83845,
+      "input_tokens": 1,
+      "output_tokens": 116
+    },
+    "remaining_percentage": 44,
+    "total_input_tokens": 69725,
+    "total_output_tokens": 46686,
+    "used_percentage": 56
+  },
+  "cost": {
+    "total_api_duration_ms": 0,
+    "total_cost_usd": 0,
+    "total_duration_ms": 0,
+    "total_lines_added": 0,
+    "total_lines_removed": 0
+  },
+  "cwd": "/sanitized/project",
+  "effort": {
+    "level": "high"
+  },
+  "exceeds_200k_tokens": false,
+  "fast_mode": false,
+  "model": {
+    "display_name": "Fable 5",
+    "id": "claude-fable-5"
+  },
+  "output_style": {
+    "name": "default"
+  },
+  "session_id": "sanitized-session-id",
+  "thinking": {
+    "enabled": true
+  },
+  "transcript_path": "/sanitized/transcript.jsonl",
+  "version": "2.1.119",
+  "workspace": {
+    "added_dirs": [],
+    "current_dir": "/sanitized/project",
+    "project_dir": "/sanitized/project"
+  }
+}

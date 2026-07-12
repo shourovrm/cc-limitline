@@ -1,0 +1,7 @@
+# Binary
+cc-limitline
+.worktrees
+
+.pocket/tools/
+.pocket/bin/
+.pocket/venvs/
