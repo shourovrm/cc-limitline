@@ -103,6 +103,7 @@ Restart Claude Code.
 | `-git-branch`         | `false` | Show the git branch                                  |
 | `-git-branch-max-len` | `30`    | Max display length for the git branch                |
 | `-cost`               | `false` | Show estimated session cost (always on for API-key users) |
+| `-effort`             | `false` | Show the model effort level (e.g. `high`)            |
 | `-usage-file`         |         | Read usage data from a file instead of the API       |
 | `-status-file`        |         | Read status data from a file instead of the API      |
 | `-version`            | `false` | Print the version and exit                           |

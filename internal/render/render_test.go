@@ -890,3 +890,42 @@ func TestBuild_ScopedModelSubBars(t *testing.T) {
 		}
 	})
 }
+
+func TestBuild_Effort(t *testing.T) {
+	t.Parallel()
+
+	pct := 25.0
+	base := Params{
+		LoginType:      "Max",
+		Model:          "Fable",
+		ContextUsedPct: &pct,
+		Effort:         "high",
+	}
+
+	t.Run("shown when enabled", func(t *testing.T) {
+		t.Parallel()
+		p := base
+		p.ShowEffort = true
+		if got := Build(p); !strings.Contains(got, Cyan+"high"+Reset) {
+			t.Errorf("Build() with ShowEffort=true should contain effort segment, got %q", got)
+		}
+	})
+
+	t.Run("hidden when disabled", func(t *testing.T) {
+		t.Parallel()
+		if got := Build(base); strings.Contains(got, "high") {
+			t.Errorf("Build() with ShowEffort=false should not contain effort, got %q", got)
+		}
+	})
+
+	t.Run("hidden when level empty", func(t *testing.T) {
+		t.Parallel()
+		p := base
+		p.ShowEffort = true
+		p.Effort = ""
+		normalized := strings.ReplaceAll(Build(p), " ", " ")
+		if strings.Contains(normalized, "│ "+Cyan+Reset) {
+			t.Errorf("Build() with empty Effort should not add empty segment, got %q", normalized)
+		}
+	})
+}

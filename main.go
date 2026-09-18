@@ -66,6 +66,7 @@ type config struct {
 	showCwd         bool
 	cwdMaxLen       int
 	showCost        bool
+	showEffort      bool
 
 	// debug options
 	debug      bool
@@ -82,6 +83,7 @@ func runMain() int {
 	showCwd := flag.Bool("cwd", false, "show working directory name in the status line")
 	cwdMaxLen := flag.Int("cwd-max-len", 30, "max display length for working directory name")
 	showCost := flag.Bool("cost", false, "show estimated session cost in the status line (always on for API key users)")
+	showEffort := flag.Bool("effort", false, "show the model effort level in the status line")
 	usageFile := flag.String("usage-file", "", "read usage data from file instead of API")
 	statusFile := flag.String("status-file", "", "read status data from file instead of API")
 	flag.Parse()
@@ -117,6 +119,7 @@ func runMain() int {
 		showCwd:         *showCwd,
 		cwdMaxLen:       *cwdMaxLen,
 		showCost:        *showCost,
+		showEffort:      *showEffort,
 		usageFile:       *usageFile,
 		statusFile:      *statusFile,
 	}
@@ -163,11 +166,21 @@ func run(cfg config) error {
 		Branch:             git.Branch(ctx, data.Cwd),
 		BranchMaxLen:       cfg.gitBranchMaxLen,
 		ShowCost:           cfg.showCost || loginType == creds.ProviderAPI,
+		ShowEffort:         cfg.showEffort,
+		Effort:             effortLevel(data),
 		CostUSD:            data.Cost.TotalCostUSD,
 	})
 
 	_, err = fmt.Fprintln(os.Stdout, output)
 	return err
+}
+
+// effortLevel returns the effort level from stdin, or "" when absent.
+func effortLevel(data stdin.Data) string {
+	if data.Effort == nil {
+		return ""
+	}
+	return data.Effort.Level
 }
 
 // readStdin reads and parses the stdin JSON payload.

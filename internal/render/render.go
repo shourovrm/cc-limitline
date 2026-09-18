@@ -56,6 +56,8 @@ type Params struct {
 	CacheMiss        bool
 	ShowCost         bool
 	CostUSD          float64
+	ShowEffort       bool
+	Effort           string // effort.level from stdin, e.g. "high"
 }
 
 // Build assembles the complete statusline string from all collected data.
@@ -175,6 +177,9 @@ func Build(p Params) string {
 	// Working directory and git branch.
 	sep := Dim + " │ " + Reset
 	identityFull := identity
+	if p.ShowEffort && p.Effort != "" {
+		identityFull += sep + Cyan + p.Effort + Reset
+	}
 	if p.ShowCwd {
 		if name := cwdName(p.Cwd, p.CwdMaxLen); name != "" {
 			identityFull += sep + Yellow + name + Reset

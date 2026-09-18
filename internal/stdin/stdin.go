@@ -27,7 +27,10 @@ type Data struct {
 		} `json:"current_usage"`
 	} `json:"context_window"`
 	Exceeds200kTokens bool `json:"exceeds_200k_tokens"`
-	RateLimits        *struct {
+	Effort            *struct {
+		Level string `json:"level"`
+	} `json:"effort"`
+	RateLimits *struct {
 		FiveHour *RateLimit `json:"five_hour"`
 		SevenDay *RateLimit `json:"seven_day"`
 	} `json:"rate_limits"`
