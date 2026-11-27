@@ -64,6 +64,22 @@ per-model ones.
 | `🥵`                 | Extended context (>200k tokens) — model quality may degrade                                                                                                          |
 | `🥊`                 | [Prompt cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works) miss — this turn was not served from cache (costs more) |
 
+## ChatGPT plan gauges
+
+With `-codex`, the status line also shows your ChatGPT plan's usage, read from
+the Codex CLI login. The group starts with `gpt` in cyan and adds one gauge per
+window the plan reports, labelled by its length:
+
+```
+│ gpt mo▁3            Go plan: one 30-day window, 3% used
+│ gpt 5h▆83 ↻14:10  wk▂20   a plan with a 5-hour and a weekly window
+```
+
+A 5-hour window matters most when you generate images, which use it up
+quickly; once a gauge reaches 50% it shows its reset time. The group is hidden
+when there is no Codex login, the plan is free, or the login has expired. Log
+in once with `codex login` and add `-codex` to the status line command.
+
 ## Installation
 
 Build the binary:
