@@ -19,9 +19,8 @@ import (
 
 // RenderFlags holds flags for the Render task.
 type RenderFlags struct {
-	JSON       string `flag:"json"        usage:"path to a specific testdata JSON file"`
-	UsageFile  string `flag:"usage-file"  usage:"path to usage testdata JSON file"`
-	StatusFile string `flag:"status-file" usage:"path to status testdata JSON file"`
+	JSON      string `flag:"json"       usage:"path to a specific testdata JSON file"`
+	UsageFile string `flag:"usage-file" usage:"path to usage testdata JSON file"`
 }
 
 // Render runs testdata payloads through cc-limitline for manual inspection.
@@ -30,8 +29,7 @@ var Render = &pk.Task{
 	Name:  "render",
 	Usage: "render statusline from testdata stdin payloads",
 	Flags: RenderFlags{
-		UsageFile:  "internal/usage/testdata/usage_max.json",
-		StatusFile: "internal/status/testdata/status.json",
+		UsageFile: "internal/usage/testdata/usage_max.json",
 	},
 	Do: func(ctx context.Context) error {
 		flags := run.GetFlags[RenderFlags](ctx)
@@ -67,17 +65,15 @@ var Render = &pk.Task{
 
 			// Use captured testdata files so render is fully offline.
 			// Try plan-specific usage file first, fall back to the flag default.
-			statusFile := filepath.Join(dir, flags.StatusFile)
 			plan := extractPlanFromFilename(filepath.Base(f))
 			usageFile := filepath.Join(dir, "internal", "usage", "testdata", "usage_"+plan+".json")
 			if _, err := os.Stat(usageFile); err != nil {
 				usageFile = filepath.Join(dir, flags.UsageFile)
 			}
 			args := fmt.Sprintf(
-				"cat %s | %s -status-file %s -usage-file %s",
+				"cat %s | %s -usage-file %s",
 				f,
 				bin,
-				statusFile,
 				usageFile,
 			)
 
@@ -246,26 +242,6 @@ var Capture = &pk.Task{
 				}
 				run.Printf(ctx, "saved %s\n", usagePath)
 			}
-		}
-
-		// Also capture status API response.
-		statusJSON, statusErr := fetchStatusJSON(ctx)
-		if statusErr != nil {
-			run.Printf(ctx, "skipping status capture: %v\n", statusErr)
-		} else {
-			formattedStatus, err := json.MarshalIndent(statusJSON, "", "  ")
-			if err != nil {
-				return fmt.Errorf("format status JSON: %w", err)
-			}
-			statusTestdata := filepath.Join(dir, "internal", "status", "testdata")
-			if err := os.MkdirAll(statusTestdata, 0o755); err != nil {
-				return fmt.Errorf("create status testdata dir: %w", err)
-			}
-			statusPath := filepath.Join(statusTestdata, "status.json")
-			if err := os.WriteFile(statusPath, append(formattedStatus, '\n'), 0o644); err != nil {
-				return fmt.Errorf("write status testdata: %w", err)
-			}
-			run.Printf(ctx, "saved %s\n", statusPath)
 		}
 
 		return nil
@@ -531,32 +507,6 @@ func extractPlanFromFilename(name string) string {
 	}
 	return ""
 }
-
-// fetchStatusJSON fetches the status API response as a generic map.
-func fetchStatusJSON(ctx context.Context) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5_000_000_000) // 5s
-	defer cancel()
-	req, err := http.NewRequestWithContext(
-		ctx, http.MethodGet, "https://status.claude.com/api/v2/status.json", nil,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	resp, err := (&http.Client{}).Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("execute request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("unexpected status %d", resp.StatusCode)
-	}
-	var m map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
-	}
-	return m, nil
-}
-
 
 // modelShortName extracts a short model name from a Claude model ID.
 // e.g. "claude-opus-4-6[1m]" → "opus", "claude-sonnet-4-6" → "sonnet".

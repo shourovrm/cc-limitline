@@ -1,11 +1,11 @@
 package render
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/shourovrm/cc-limitline/internal/codexusage"
 	"github.com/shourovrm/cc-limitline/internal/usage"
 )
 
@@ -44,148 +44,44 @@ func TestContextColorFunc(t *testing.T) {
 func TestRenderOutput(t *testing.T) {
 	t.Parallel()
 
-	subSep := Dim + " · " + Reset
 	sep := Dim + " │ " + Reset
-	ident := Cyan + "[Opus 4.6 | Pro]" + Reset
-	identCwd := ident + sep + Yellow + "myproject" + Reset
-	identBranch := ident + sep + Magenta + "feat/foo" + Reset
-	identCwdBranch := ident + sep + Yellow + "myproject" + Reset + sep + Magenta + "feat/foo" + Reset
-
-	costStr := "$0.04"
+	ident := Cyan + "Pro" + Reset
 
 	tests := []struct {
-		name            string
-		identity        string
-		contextBar      string
-		usage5h         string
-		usage7d         string
-		cost            string
-		usageExtra      string
-		statusIndicator string
-		want            string
+		name       string
+		location   string
+		quota      string
+		codex      string
+		cost       string
+		usageExtra string
+		want       string
 	}{
-		// Minimal: identity + context only.
 		{
-			name:       "identity and context only",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			want:       ident + sep + "█░░░░ 23%",
-		},
-		// Identity variants with cwd/branch.
-		{
-			name:       "with cwd",
-			identity:   identCwd,
-			contextBar: "█░░░░ 23%",
-			want:       identCwd + sep + "█░░░░ 23%",
+			name:  "identity and quota only",
+			quota: "ctx▂23",
+			want:  ident + sep + "ctx▂23",
 		},
 		{
-			name:       "with git branch",
-			identity:   identBranch,
-			contextBar: "█░░░░ 23%",
-			want:       identBranch + sep + "█░░░░ 23%",
+			name:     "with location",
+			location: "myproject feat/foo",
+			quota:    "ctx▂23",
+			want:     ident + sep + "myproject feat/foo" + sep + "ctx▂23",
 		},
 		{
-			name:       "with cwd and git branch",
-			identity:   identCwdBranch,
-			contextBar: "█░░░░ 23%",
-			want:       identCwdBranch + sep + "█░░░░ 23%",
-		},
-		// Usage bar combinations.
-		{
-			name:       "5h only",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			want:       ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)",
+			name:  "with codex",
+			quota: "ctx▂23",
+			codex: "gpt mo▁3",
+			want:  ident + sep + "ctx▂23" + sep + "gpt mo▁3",
 		},
 		{
-			name:       "5h and 7d",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			usage7d:    "█░░░░ 31% (Sun 09:00)",
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)",
-		},
-		{
-			name:       "7d with sub-bars",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			usage7d:    "█░░░░ 31% (Sun 09:00)" + subSep + "░░░░░ 12% son (14:00)",
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)" + subSep + "░░░░░ 12% son (14:00)",
-		},
-		// Extra usage variants.
-		{
-			name:       "with extra usage",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			usage7d:    "█░░░░ 31% (Sun 09:00)",
+			name:       "all groups in order",
+			location:   "myproject",
+			quota:      "ctx▂23  5h▁9",
+			codex:      "gpt mo▁3",
+			cost:       "$0.04",
 			usageExtra: "$40/$50",
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)" + sep + "$40/$50",
-		},
-		{
-			name:       "with sub-bars and extra usage",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			usage7d:    "█░░░░ 31% (Sun 09:00)" + subSep + "░░░░░ 12% son (14:00)",
-			usageExtra: Red + "$45/$50" + Reset,
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)" + subSep + "░░░░░ 12% son (14:00)" + sep +
-				Red + "$45/$50" + Reset,
-		},
-		// Cost variants.
-		{
-			name:       "with cost only",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			cost:       costStr,
-			want:       ident + sep + "█░░░░ 23%" + sep + costStr,
-		},
-		{
-			name:       "cost before extra usage",
-			identity:   ident,
-			contextBar: "█░░░░ 23%",
-			usage5h:    "░░░░░ 9% (13:00)",
-			usage7d:    "█░░░░ 31% (Sun 09:00)",
-			cost:       costStr,
-			usageExtra: "$40/$50",
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)" + sep + costStr + sep + "$40/$50",
-		},
-		// Full combination: cwd + branch + all bars + cost + extra.
-		{
-			name:       "all segments",
-			identity:   identCwdBranch,
-			contextBar: "██░░░ 42%",
-			usage5h:    "███░░ 62% (15:00)",
-			usage7d:    "█░░░░ 27% (Fri 09:00)" + subSep + "░░░░░ 1% son (Tue 08:00)",
-			cost:       costStr,
-			usageExtra: "$12/$50",
-			want: identCwdBranch + sep + "██░░░ 42%" + sep + "███░░ 62% (15:00)" + sep +
-				"█░░░░ 27% (Fri 09:00)" + subSep + "░░░░░ 1% son (Tue 08:00)" + sep + costStr + sep + "$12/$50",
-		},
-		// Status indicator variants.
-		{
-			name:            "with status indicator",
-			identity:        ident,
-			contextBar:      "█░░░░ 23%",
-			statusIndicator: Orange + "🔥▂" + Reset,
-			want:            ident + sep + "█░░░░ 23%" + sep + Orange + "🔥▂" + Reset,
-		},
-		{
-			name:            "all segments with status indicator",
-			identity:        ident,
-			contextBar:      "█░░░░ 23%",
-			usage5h:         "░░░░░ 9% (13:00)",
-			usage7d:         "█░░░░ 31% (Sun 09:00)",
-			statusIndicator: Orange + "🔥▆▄▂" + Reset,
-			want: ident + sep + "█░░░░ 23%" + sep + "░░░░░ 9% (13:00)" + sep +
-				"█░░░░ 31% (Sun 09:00)" + sep + Orange + "🔥▆▄▂" + Reset,
+			want: ident + sep + "myproject" + sep + "ctx▂23  5h▁9" + sep + "gpt mo▁3" + sep +
+				"$0.04" + sep + "$40/$50",
 		},
 	}
 
@@ -193,15 +89,7 @@ func TestRenderOutput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := Output(
-				tt.identity,
-				tt.contextBar,
-				tt.usage5h,
-				tt.usage7d,
-				tt.cost,
-				tt.usageExtra,
-				tt.statusIndicator,
-			)
+			got := Output(ident, tt.location, tt.quota, tt.codex, tt.cost, tt.usageExtra)
 			if got != tt.want {
 				t.Errorf("Output() =\n  %q\nwant\n  %q", got, tt.want)
 			}
@@ -212,72 +100,28 @@ func TestRenderOutput(t *testing.T) {
 func TestFormatResetTime(t *testing.T) {
 	t.Parallel()
 
-	// Use a fixed "now" for deterministic tests.
-	now := time.Date(2026, 3, 9, 10, 0, 0, 0, time.UTC)
-
-	// Test today: should NOT contain day name.
-	todayResult := ResetTime("2026-03-09T13:00:00+00:00", now)
-	if todayResult == "" {
-		t.Fatal("ResetTime returned empty for valid today timestamp")
-	}
-	if strings.Contains(todayResult, "Mon") || strings.Contains(todayResult, "Sun") ||
-		strings.Contains(todayResult, "Tue") {
-		t.Errorf("today reset should not contain day name, got %q", todayResult)
-	}
-
-	// Test different day: should contain day name.
-	futureResult := ResetTime("2026-03-15T08:00:00+00:00", now)
-	if futureResult == "" {
-		t.Fatal("ResetTime returned empty for valid future timestamp")
-	}
-	if !strings.Contains(futureResult, "Sun") {
-		t.Errorf("future reset should contain day name 'Sun', got %q", futureResult)
-	}
-
-	// Test empty.
-	emptyResult := ResetTime("", now)
-	if emptyResult != "" {
-		t.Errorf("ResetTime('') = %q, want empty", emptyResult)
-	}
-}
-
-func TestStatusIndicator(t *testing.T) {
-	t.Parallel()
+	now := time.Date(2026, 3, 9, 10, 0, 0, 0, time.Local)
 
 	tests := []struct {
-		name      string
-		indicator string
-		want      string
+		name   string
+		target time.Time
+		want   string
 	}{
-		{name: "none", indicator: "none", want: ""},
-		{name: "empty", indicator: "", want: ""},
-		{
-			name:      "minor",
-			indicator: "minor",
-			want:      "\033]8;;https://status.claude.com\a" + Orange + "🔥▂" + Reset + "\033]8;;\a",
-		},
-		{
-			name:      "major",
-			indicator: "major",
-			want:      "\033]8;;https://status.claude.com\a" + Orange + "🔥▄▂" + Reset + "\033]8;;\a",
-		},
-		{
-			name:      "critical",
-			indicator: "critical",
-			want:      "\033]8;;https://status.claude.com\a" + Orange + "🔥▆▄▂" + Reset + "\033]8;;\a",
-		},
-		{name: "unknown", indicator: "maintenance", want: ""},
+		{name: "today shows the time", target: time.Date(2026, 3, 9, 13, 0, 0, 0, time.Local), want: "13:00"},
+		{name: "this week shows the weekday", target: time.Date(2026, 3, 15, 8, 0, 0, 0, time.Local), want: "Sun 08:00"},
+		{name: "later shows the date", target: time.Date(2026, 4, 8, 8, 0, 0, 0, time.Local), want: "8 Apr"},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-
-			got := StatusIndicator(tt.indicator)
-			if got != tt.want {
-				t.Errorf("StatusIndicator(%q) = %q, want %q", tt.indicator, got, tt.want)
+			if got := formatReset(tt.target, now); got != tt.want {
+				t.Errorf("formatReset() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+
+	if got := ResetTime("", now); got != "" {
+		t.Errorf("ResetTime('') = %q, want empty", got)
 	}
 }
 
@@ -308,106 +152,128 @@ func TestExtraUsage(t *testing.T) {
 	}
 }
 
-func TestQuotaSubBar(t *testing.T) {
+func TestGauge(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name      string
-		pct       int
-		label     string
-		resetTime string
-		wantPct   string
-		wantLabel string
+		name  string
+		pct   int
+		reset string
+		want  string
 	}{
-		{name: "sonnet 12%", pct: 12, label: "sonnet", resetTime: "13:00", wantPct: "12%", wantLabel: "sonnet"},
-		{name: "opus 45%", pct: 45, label: "opus", resetTime: "14:00", wantPct: "45%", wantLabel: "opus"},
-		{name: "no reset time", pct: 5, label: "cowork", resetTime: "", wantPct: "5%", wantLabel: "cowork"},
+		{name: "below 50 hides the reset time", pct: 41, reset: "Thu 10:59", want: Dim + "wk" + Reset + Green + "▄41" + Reset},
+		{name: "from 50 shows the reset time", pct: 83, reset: "17:29", want: Dim + "wk" + Reset + Green + "▇83" + Reset + " " + Dim + "↻17:29" + Reset},
+		{name: "clamps above 100", pct: 120, want: Dim + "wk" + Reset + Green + "█100" + Reset},
+		{name: "clamps below 0", pct: -5, want: Dim + "wk" + Reset + Green + "▁0" + Reset},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-
-			got := QuotaSubBar(tt.pct, tt.label, tt.resetTime)
-			if !strings.Contains(got, tt.wantPct) {
-				t.Errorf("QuotaSubBar() = %q, missing percentage %q", got, tt.wantPct)
-			}
-			if !strings.Contains(got, tt.wantLabel) {
-				t.Errorf("QuotaSubBar() = %q, missing label %q", got, tt.wantLabel)
-			}
-			if tt.resetTime != "" && !strings.Contains(got, tt.resetTime) {
-				t.Errorf("QuotaSubBar() = %q, missing reset time %q", got, tt.resetTime)
+			if got := Gauge("wk", tt.pct, Green, tt.reset); got != tt.want {
+				t.Errorf("Gauge() = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestBar(t *testing.T) {
+func TestVerticalBar(t *testing.T) {
 	t.Parallel()
 
-	// Use a simple color function that returns a fixed color.
-	colorFn := func(int) string { return BrightBlue }
+	tests := map[int]string{0: "▁", 12: "▁", 13: "▂", 56: "▅", 87: "▇", 88: "█", 100: "█"}
+	for pct, want := range tests {
+		if got := VerticalBar(pct); got != want {
+			t.Errorf("VerticalBar(%d) = %q, want %q", pct, got, want)
+		}
+	}
+}
+
+func TestLevelColor(t *testing.T) {
+	t.Parallel()
+
+	tests := map[int]string{0: Green, 49: Green, 50: Yellow, 79: Yellow, 80: Red, 100: Red}
+	for pct, want := range tests {
+		if got := LevelColor(pct); got != want {
+			t.Errorf("LevelColor(%d) = %q, want %q", pct, got, want)
+		}
+	}
+}
+
+func TestShortModel(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"Opus 5.5":              "Op-5.5",
+		"Opus 5.5 (1M context)": "Op-5.5",
+		"Sonnet 4.6":            "Son-4.6",
+		"Haiku 5.5":             "Hk-5.5",
+		"Fable 5":               "Fab-5",
+		"Fable":                 "Fab",
+		"Mythos 5.1":            "Mythos-5.1",
+		"":                      "",
+	}
+	for name, want := range tests {
+		if got := ShortModel(name); got != want {
+			t.Errorf("ShortModel(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestShortEffort(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{"low": "lo", "medium": "med", "high": "hi", "xhigh": "xhi", "max": "max"}
+	for level, want := range tests {
+		if got := ShortEffort(level); got != want {
+			t.Errorf("ShortEffort(%q) = %q, want %q", level, got, want)
+		}
+	}
+}
+
+func TestCodexGauges(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.Local)
+	month := &codexusage.Window{UsedPercent: 3, LimitWindowSeconds: 30 * 24 * 3600, ResetAt: now.AddDate(0, 0, 30).Unix()}
+	fiveHours := &codexusage.Window{UsedPercent: 62, LimitWindowSeconds: 5 * 3600, ResetAt: now.Add(2 * time.Hour).Unix()}
 
 	tests := []struct {
-		name      string
-		pct       int
-		wantFull  int // expected filled block count
-		wantEmpty int // expected empty block count
-		wantPct   int // expected displayed percentage
+		name  string
+		codex *codexusage.Response
+		want  string
 	}{
-		{name: "0%", pct: 0, wantFull: 0, wantEmpty: 5, wantPct: 0},
-		{name: "20% boundary", pct: 20, wantFull: 1, wantEmpty: 4, wantPct: 20},
-		{name: "50%", pct: 50, wantFull: 2, wantEmpty: 3, wantPct: 50},
-		{name: "100%", pct: 100, wantFull: 5, wantEmpty: 0, wantPct: 100},
-		{name: "negative clamped to 0", pct: -1, wantFull: 0, wantEmpty: 5, wantPct: 0},
-		{name: "over 100 clamped", pct: 101, wantFull: 5, wantEmpty: 0, wantPct: 100},
+		{name: "no login", codex: nil, want: ""},
+		{name: "free plan is hidden", codex: &codexusage.Response{PlanType: "free", RateLimit: &codexusage.RateLimit{PrimaryWindow: month}}, want: ""},
+		{name: "plan without windows is hidden", codex: &codexusage.Response{PlanType: "go"}, want: ""},
+		{
+			name:  "go plan with one monthly window",
+			codex: &codexusage.Response{PlanType: "go", RateLimit: &codexusage.RateLimit{PrimaryWindow: month}},
+			want:  Cyan + "gpt" + Reset + " " + Gauge("mo", 3, Green, ""),
+		},
+		{
+			name:  "plan with a 5-hour and a monthly window",
+			codex: &codexusage.Response{PlanType: "plus", RateLimit: &codexusage.RateLimit{PrimaryWindow: fiveHours, SecondaryWindow: month}},
+			want:  Cyan + "gpt" + Reset + " " + Gauge("5h", 62, Yellow, "12:00") + " " + Gauge("mo", 3, Green, ""),
+		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-
-			got := Bar(tt.pct, colorFn)
-			fullCount := strings.Count(got, "█")
-			emptyCount := strings.Count(got, "░")
-			if fullCount != tt.wantFull {
-				t.Errorf("Bar(%d) filled blocks = %d, want %d", tt.pct, fullCount, tt.wantFull)
-			}
-			if emptyCount != tt.wantEmpty {
-				t.Errorf("Bar(%d) empty blocks = %d, want %d", tt.pct, emptyCount, tt.wantEmpty)
-			}
-			if !strings.Contains(got, fmt.Sprintf("%d%%", tt.wantPct)) {
-				t.Errorf("Bar(%d) = %q, missing %q", tt.pct, got, fmt.Sprintf("%d%%", tt.wantPct))
+			if got := CodexGauges(tt.codex, now); got != tt.want {
+				t.Errorf("CodexGauges() = %q, want %q", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestQuotaColor(t *testing.T) {
+func TestWindowLabel(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name string
-		pct  int
-		want string
-	}{
-		{name: "0% blue", pct: 0, want: BrightBlue},
-		{name: "74% blue", pct: 74, want: BrightBlue},
-		{name: "75% magenta", pct: 75, want: BrightMagenta},
-		{name: "89% magenta", pct: 89, want: BrightMagenta},
-		{name: "90% red", pct: 90, want: Red},
-		{name: "100% red", pct: 100, want: Red},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got := QuotaColor(tt.pct)
-			if got != tt.want {
-				t.Errorf("QuotaColor(%d) = %q, want %q", tt.pct, got, tt.want)
-			}
-		})
+	const day = 24 * 3600
+	tests := map[int64]string{5 * 3600: "5h", 7 * day: "wk", 30 * day: "mo", 3 * day: "3d"}
+	for seconds, want := range tests {
+		if got := windowLabel(seconds); got != want {
+			t.Errorf("windowLabel(%d) = %q, want %q", seconds, got, want)
+		}
 	}
 }
 
@@ -844,13 +710,13 @@ func TestBuild_ScopedModelSubBars(t *testing.T) {
 
 		got := strings.ReplaceAll(Build(p), " ", " ")
 
-		if !strings.Contains(got, "47% Fable") {
+		if !strings.Contains(got, Dim+"Fab"+Reset+Green+"▄47") {
 			t.Errorf("Build() missing Fable sub-bar at 47%%, got %q", got)
 		}
-		if !strings.Contains(got, "12% Ant") {
+		if !strings.Contains(got, Dim+"Ant"+Reset+Green+"▁12") {
 			t.Errorf("Build() missing Ant sub-bar at 12%%, got %q", got)
 		}
-		if strings.Index(got, "Ant") > strings.Index(got, "Fable") {
+		if strings.Index(got, "Ant") > strings.Index(got, "Fab") {
 			t.Errorf("sub-bars not sorted by display name, got %q", got)
 		}
 	})
@@ -866,10 +732,10 @@ func TestBuild_ScopedModelSubBars(t *testing.T) {
 
 		got := strings.ReplaceAll(Build(p), " ", " ")
 
-		if !strings.Contains(got, "7%") {
+		if !strings.Contains(got, Dim+"5h"+Reset+Green+"▁7") {
 			t.Errorf("Build() missing 5h bar from limits[], got %q", got)
 		}
-		if !strings.Contains(got, "40%") {
+		if !strings.Contains(got, Dim+"wk"+Reset+Green+"▄40") {
 			t.Errorf("Build() missing 7d bar from limits[], got %q", got)
 		}
 	})
@@ -885,7 +751,7 @@ func TestBuild_ScopedModelSubBars(t *testing.T) {
 
 		got := strings.ReplaceAll(Build(p), " ", " ")
 
-		if strings.Contains(got, "99%") || strings.Contains(got, "98%") {
+		if strings.Contains(got, "99") || strings.Contains(got, "98") {
 			t.Errorf("Build() rendered a scoped limit with no model, got %q", got)
 		}
 	})
@@ -906,14 +772,14 @@ func TestBuild_Effort(t *testing.T) {
 		t.Parallel()
 		p := base
 		p.ShowEffort = true
-		if got := Build(p); !strings.Contains(got, Cyan+"high"+Reset) {
+		if got := Build(p); !strings.Contains(got, Dim+"hi"+Reset) {
 			t.Errorf("Build() with ShowEffort=true should contain effort segment, got %q", got)
 		}
 	})
 
 	t.Run("hidden when disabled", func(t *testing.T) {
 		t.Parallel()
-		if got := Build(base); strings.Contains(got, "high") {
+		if got := Build(base); strings.Contains(got, Dim+"hi"+Reset) {
 			t.Errorf("Build() with ShowEffort=false should not contain effort, got %q", got)
 		}
 	})

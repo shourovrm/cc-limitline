@@ -10,11 +10,11 @@ import (
 	runtimedebug "runtime/debug"
 	"sync"
 
+	"github.com/shourovrm/cc-limitline/internal/codexusage"
 	"github.com/shourovrm/cc-limitline/internal/creds"
 	"github.com/shourovrm/cc-limitline/internal/git"
 	"github.com/shourovrm/cc-limitline/internal/paths"
 	"github.com/shourovrm/cc-limitline/internal/render"
-	"github.com/shourovrm/cc-limitline/internal/status"
 	"github.com/shourovrm/cc-limitline/internal/stdin"
 	"github.com/shourovrm/cc-limitline/internal/usage"
 )
@@ -67,11 +67,11 @@ type config struct {
 	cwdMaxLen       int
 	showCost        bool
 	showEffort      bool
+	showCodex       bool
 
 	// debug options
-	debug      bool
-	usageFile  string
-	statusFile string
+	debug     bool
+	usageFile string
 }
 
 func runMain() int {
@@ -84,8 +84,8 @@ func runMain() int {
 	cwdMaxLen := flag.Int("cwd-max-len", 30, "max display length for working directory name")
 	showCost := flag.Bool("cost", false, "show estimated session cost in the status line (always on for API key users)")
 	showEffort := flag.Bool("effort", false, "show the model effort level in the status line")
+	showCodex := flag.Bool("codex", false, "show the ChatGPT plan's usage from the Codex CLI login")
 	usageFile := flag.String("usage-file", "", "read usage data from file instead of API")
-	statusFile := flag.String("status-file", "", "read status data from file instead of API")
 	flag.Parse()
 
 	if *showVersion {
@@ -120,8 +120,8 @@ func runMain() int {
 		cwdMaxLen:       *cwdMaxLen,
 		showCost:        *showCost,
 		showEffort:      *showEffort,
+		showCodex:       *showCodex,
 		usageFile:       *usageFile,
-		statusFile:      *statusFile,
 	}
 	if err := run(cfg); err != nil {
 		fmt.Fprintf(os.Stderr, "cc-limitline: %v\n", err)
@@ -137,7 +137,7 @@ func run(cfg config) error {
 	if err != nil {
 		return err
 	}
-	debugMode := cfg.usageFile != "" && cfg.statusFile != ""
+	debugMode := cfg.usageFile != ""
 	cred, loginType, isProvider := creds.Resolve(ctx, debugMode, configDir)
 	remote := fetchRemoteData(ctx, cfg, cred, loginType, isProvider)
 
@@ -158,7 +158,7 @@ func run(cfg config) error {
 		Usage:              remote.usage,
 		StdinRateLimits:    data.RateLimits,
 		SubscriptionType:   cred.ClaudeAiOauth.SubscriptionType,
-		Status:             remote.status,
+		Codex:              remote.codex,
 		ShowCwd:            cfg.showCwd,
 		Cwd:                data.Cwd,
 		CwdMaxLen:          cfg.cwdMaxLen,
@@ -201,11 +201,11 @@ func readStdin(cfg config) (stdin.Data, error) {
 
 // remoteData holds responses from concurrent API calls.
 type remoteData struct {
-	usage  *usage.Response
-	status *status.Response
+	usage *usage.Response
+	codex *codexusage.Response
 }
 
-// fetchRemoteData fetches usage and status data concurrently.
+// fetchRemoteData fetches Claude and ChatGPT usage data concurrently.
 func fetchRemoteData(
 	ctx context.Context,
 	cfg config,
@@ -233,16 +233,8 @@ func fetchRemoteData(
 		}
 	}
 
-	if !creds.IsThirdPartyProvider(loginType) {
-		if cfg.statusFile != "" {
-			resp, err := status.ReadResponse(cfg.statusFile)
-			if err != nil {
-				log.Printf("status: read file: %v", err)
-			}
-			rd.status = resp
-		} else {
-			status.FetchAsync(ctx, paths.MustCacheFile(configDir, "status.json"), &wg, &rd.status)
-		}
+	if cfg.showCodex {
+		codexusage.FetchAsync(ctx, codexusage.AuthPath(), paths.MustCacheFile(configDir, "codex-usage.json"), &wg, &rd.codex)
 	}
 
 	wg.Wait()

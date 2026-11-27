@@ -3,12 +3,14 @@
 A minimalistic [Claude Code status line](https://code.claude.com/docs/en/statusline).
 
 ```
-Max │ Fable 5 │ ██░░░ 56% │ ░░░░░ 5% (Mon 01:39) │ ██░░░ 41% (Thu 10:59) · ██░░░ 47% Fable (Thu 10:59)
+Max │ Fab-5 hi │ project main │ ctx▅56  5h▆83 ↻17:29  wk▄41  Fab▁0 │ gpt mo▁3
 ```
 
-It shows your subscription plan, the current model, context window usage, and
-quota usage as ANSI-colored progress bars — including **a bar per model** you
-have a scoped weekly limit on. Written in Go, stdlib only, no external
+It shows your subscription plan, the current model and effort, context window
+usage, and quota usage as one-cell vertical gauges (`▁` empty to `█` full) —
+including **a gauge per model** you have a scoped weekly limit on, and
+optionally your ChatGPT plan's Codex windows. A gauge shows its reset time
+(`↻`) only once it reaches 50%. Written in Go, stdlib only, no external
 dependencies.
 
 ## Why this exists
@@ -60,7 +62,6 @@ per-model ones.
 | `⚡️`                 | Peak hours: the 5-hour limit burns faster than normal                                                                                                                |
 | `⚠️`                 | Approaching the auto-compaction threshold                                                                                                                            |
 | `🥵`                 | Extended context (>200k tokens) — model quality may degrade                                                                                                          |
-| `🔥▂` `🔥▄▂` `🔥▆▄▂` | Anthropic service disruption (minor / major / critical)                                                                                                              |
 | `🥊`                 | [Prompt cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works) miss — this turn was not served from cache (costs more) |
 
 ## Installation
@@ -104,8 +105,8 @@ Restart Claude Code.
 | `-git-branch-max-len` | `30`    | Max display length for the git branch                |
 | `-cost`               | `false` | Show estimated session cost (always on for API-key users) |
 | `-effort`             | `false` | Show the model effort level (e.g. `high`)            |
+| `-codex`              | `false` | Show the ChatGPT plan's usage windows from the Codex CLI login |
 | `-usage-file`         |         | Read usage data from a file instead of the API       |
-| `-status-file`        |         | Read status data from a file instead of the API      |
 | `-version`            | `false` | Print the version and exit                           |
 
 ```json
@@ -122,7 +123,7 @@ Restart Claude Code.
 Single binary. `main.go` orchestrates the `internal/` packages.
 
 **Data flow:** stdin JSON → parse input + read credentials → fetch usage
-(cached) + fetch status (cached) → render ANSI → stdout
+(cached) + fetch ChatGPT usage (cached, with `-codex`) → render ANSI → stdout
 
 - **Credential resolution:** detects an API provider from the environment,
   following [Claude Code's authentication precedence](https://code.claude.com/docs/en/authentication#credential-management)
@@ -135,20 +136,25 @@ Single binary. `main.go` orchestrates the `internal/` packages.
 - **Usage API:** `GET https://api.anthropic.com/api/oauth/usage` with an OAuth
   bearer token, 5-second timeout. Cached in `/tmp/cc-limitline/usage.json` (60s
   TTL on success, 15s on failure) with backoff on 429.
-- **Context bar:** 5 chars of `█`/`░` in four color zones, after
+- **Context gauge:** one vertical cell in four color zones, after
   [Dax Horthy's "dumb zone" theory](https://www.youtube.com/watch?v=rmvDxxNubIg&t=493s)
   of context-window quality degradation — smart (green, 0–40%), dumb (yellow,
   41–60%), danger (orange, 61–80%), near-compaction (red, 80%+).
-- **Quota bars:** 5 chars of `█`/`░` (blue → magenta → red as usage climbs) for
-  the 5-hour and 7-day quotas, with per-model sub-bars appended to the 7-day bar
-  after a `·` separator. Extra usage appears as `$used/$limit` (hidden at $0, red
+- **Quota gauges:** one vertical cell each (green under 50%, yellow to 79%, red
+  from 80%) for the 5-hour (`5h`) and weekly (`wk`) quotas, then one per
+  scoped model, labelled with a short name (`Fab`, `Op`, `Son`, `Hk`). Extra usage appears as `$used/$limit` (hidden at $0, red
   past 80% of the limit).
 - **Compaction warning:** a yellow `⚠️` once the context bar enters the red zone
   (80% by default). Claude Code auto-compacts later, around 95% of effective
   capacity, but warning early gives you time to react. Honors
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`.
-- **Service status:** `https://status.claude.com/api/v2/status.json`, cached 2
-  minutes. Shows a fire icon with severity bars during a disruption.
+- **ChatGPT usage (`-codex`):** `GET https://chatgpt.com/backend-api/wham/usage`
+  with the login in `~/.codex/auth.json` (or `$CODEX_HOME`), the source Codex's
+  `/status` reads. Not a public API. Cached in `/tmp/cc-limitline/codex-usage.json`
+  (5 minutes on success, 1 minute on failure). Each window the plan reports
+  becomes a gauge after `gpt`, labelled by length (`5h`, `wk`, `mo`); the
+  group is hidden without a paid plan. The login is never refreshed here, so an
+  expired one hides the group until Codex runs again.
 - **Session cost:** `$X.XX` from stdin's `cost.total_cost_usd`. Real spend for
   API-key users; an estimate against public API rates for everyone else.
 - **Debug mode:** `-debug` writes to `/tmp/cc-limitline/debug.log`.
@@ -172,7 +178,7 @@ The status line can be exercised fully offline:
 
 1. **Capture** (needs credentials + network): run Claude Code with
    `cc-limitline -debug` at least once, then `./pok capture`. This reads your
-   credentials, calls the usage and status APIs, and writes the responses to
+   credentials, calls the usage API, and writes the responses to
    `testdata/` directories under `internal/`.
 2. **Render** (no credentials, no network): `./pok render` renders the status
    line from those captured files. Target one payload with

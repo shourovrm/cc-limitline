@@ -22,7 +22,6 @@ func BenchmarkRun(b *testing.B) {
 	// Use testdata files so the benchmark is fully offline.
 	stdinFile := "internal/stdin/testdata/stdin_pro_opus.json"
 	usageFile := "internal/usage/testdata/usage_pro.json"
-	statusFile := "internal/status/testdata/status.json"
 
 	stdinData, err := os.ReadFile(stdinFile)
 	if err != nil {
@@ -31,7 +30,6 @@ func BenchmarkRun(b *testing.B) {
 
 	cfg := config{
 		usageFile:       usageFile,
-		statusFile:      statusFile,
 		gitBranchMaxLen: 30,
 		cwdMaxLen:       30,
 	}
