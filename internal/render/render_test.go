@@ -347,13 +347,13 @@ func TestContextWarnPct(t *testing.T) {
 		{
 			name:              "default",
 			contextWindowSize: 1000000,
-			want:              80,
+			want:              50,
 		},
 		{
 			name:              "absolute compact window",
 			compactWindow:     "400000",
 			contextWindowSize: 1000000,
-			want:              32,
+			want:              20,
 		},
 		{
 			name:               "percentage override applies to absolute compact window",
@@ -372,13 +372,13 @@ func TestContextWarnPct(t *testing.T) {
 			name:              "absolute compact window rounds",
 			compactWindow:     "333333",
 			contextWindowSize: 1000000,
-			want:              26,
+			want:              17,
 		},
 		{
 			name:              "absolute compact window clamps high",
 			compactWindow:     "2000000",
 			contextWindowSize: 1000000,
-			want:              80,
+			want:              50,
 		},
 		{
 			name:              "absolute compact window clamps low",

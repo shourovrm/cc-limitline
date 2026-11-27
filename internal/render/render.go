@@ -202,7 +202,7 @@ func compactWindowPct(compactWindow string, contextWindowSize int) int {
 func warnPctOfCompactWindow(compactPctOverride string) int {
 	pct, err := strconv.Atoi(compactPctOverride)
 	if err != nil || pct <= 0 || pct > 100 {
-		return 80
+		return 50
 	}
 	return max(1, pct-5)
 }
