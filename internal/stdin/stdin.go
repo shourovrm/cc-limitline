@@ -19,8 +19,8 @@ type Data struct {
 		DisplayName string `json:"display_name"`
 	} `json:"model"`
 	ContextWindow struct {
-		ContextWindowSize int      `json:"context_window_size"`
-		UsedPercentage    *float64 `json:"used_percentage"`
+		ContextWindowSize int `json:"context_window_size"`
+		TotalInputTokens  int `json:"total_input_tokens"`
 		CurrentUsage      *struct {
 			CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 			CacheReadInputTokens     int `json:"cache_read_input_tokens"`

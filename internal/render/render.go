@@ -31,17 +31,21 @@ const (
 // it the time is noise that costs width.
 const resetShownPct = 50
 
+// compactWarnTokens is where the context gauge turns red and warns. Claude
+// Code's used_percentage is measured against the auto-compact window (400k
+// on a 1M model), which hides how much of the real window is in use, so the
+// gauge shows the full window and warns 50k tokens before that compaction.
+const compactWarnTokens = 350_000
+
 // Params holds all data needed to build the statusline.
 type Params struct {
-	LoginType          string
-	Model              string
-	ContextUsedPct     *float64 // nil when unavailable
-	ContextWindowSize  int      // context_window.context_window_size from stdin
-	CompactWindow      string   // raw CLAUDE_CODE_AUTO_COMPACT_WINDOW value
-	CompactPctOverride string   // raw CLAUDE_AUTOCOMPACT_PCT_OVERRIDE value
-	Exceeds200kTokens  bool
-	Usage              *usage.Response
-	StdinRateLimits    *struct {
+	LoginType         string
+	Model             string
+	ContextTokens     int // context_window.total_input_tokens from stdin
+	ContextWindowSize int // context_window.context_window_size from stdin
+	Exceeds200kTokens bool
+	Usage             *usage.Response
+	StdinRateLimits   *struct {
 		FiveHour *stdin.RateLimit `json:"five_hour"`
 		SevenDay *stdin.RateLimit `json:"seven_day"`
 	}
@@ -81,13 +85,10 @@ func Build(p Params) string {
 	}
 
 	// Context gauge.
-	contextPct := 0
-	if p.ContextUsedPct != nil {
-		contextPct = int(math.Round(*p.ContextUsedPct))
-	}
-	warnPct := contextWarnPct(p.CompactWindow, p.ContextWindowSize, p.CompactPctOverride)
+	contextPct := percentOfWindow(p.ContextTokens, p.ContextWindowSize)
+	warnPct := percentOfWindow(compactWarnTokens, p.ContextWindowSize)
 	contextGauge := Gauge("ctx", contextPct, ContextColorFunc(warnPct)(contextPct), "")
-	if contextPct >= warnPct {
+	if p.ContextTokens >= compactWarnTokens {
 		contextGauge += " ⚠️"
 	}
 	if p.Exceeds200kTokens {
@@ -175,36 +176,13 @@ func Build(p Params) string {
 	return Reset + strings.ReplaceAll(out, " ", "\u00A0")
 }
 
-func contextWarnPct(compactWindow string, contextWindowSize int, compactPctOverride string) int {
-	pct := int(math.Round(
-		float64(compactWindowPct(compactWindow, contextWindowSize)) *
-			float64(warnPctOfCompactWindow(compactPctOverride)) / 100,
-	))
-	return max(1, pct)
-}
-
-func compactWindowPct(compactWindow string, contextWindowSize int) int {
-	windowTokens, err := strconv.Atoi(compactWindow)
-	if err != nil || windowTokens <= 0 || contextWindowSize <= 0 {
-		return 100
+// percentOfWindow is tokens as a rounded share of the context window; 0 when
+// the window size is unknown.
+func percentOfWindow(tokens, windowSize int) int {
+	if windowSize <= 0 {
+		return 0
 	}
-
-	pct := int(math.Round(float64(windowTokens) / float64(contextWindowSize) * 100))
-	if pct < 1 {
-		return 1
-	}
-	if pct > 100 {
-		return 100
-	}
-	return pct
-}
-
-func warnPctOfCompactWindow(compactPctOverride string) int {
-	pct, err := strconv.Atoi(compactPctOverride)
-	if err != nil || pct <= 0 || pct > 100 {
-		return 50
-	}
-	return max(1, pct-5)
+	return int(math.Round(float64(tokens) / float64(windowSize) * 100))
 }
 
 // verticalLevels are the eight heights of a one-cell gauge, empty to full.

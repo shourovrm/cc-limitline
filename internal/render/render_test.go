@@ -334,86 +334,34 @@ func TestContextColorFunc_custom_warnPct(t *testing.T) {
 	}
 }
 
-func TestContextWarnPct(t *testing.T) {
+func TestBuild_ContextGauge(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name               string
-		compactWindow      string
-		contextWindowSize  int
-		compactPctOverride string
-		want               int
+		name     string
+		tokens   int
+		wantPct  string
+		wantWarn bool
 	}{
-		{
-			name:              "default",
-			contextWindowSize: 1000000,
-			want:              50,
-		},
-		{
-			name:              "absolute compact window",
-			compactWindow:     "400000",
-			contextWindowSize: 1000000,
-			want:              20,
-		},
-		{
-			name:               "percentage override applies to absolute compact window",
-			compactWindow:      "400000",
-			contextWindowSize:  1000000,
-			compactPctOverride: "75",
-			want:               28,
-		},
-		{
-			name:               "percentage override applies to full window by default",
-			contextWindowSize:  1000000,
-			compactPctOverride: "75",
-			want:               70,
-		},
-		{
-			name:              "absolute compact window rounds",
-			compactWindow:     "333333",
-			contextWindowSize: 1000000,
-			want:              17,
-		},
-		{
-			name:              "absolute compact window clamps high",
-			compactWindow:     "2000000",
-			contextWindowSize: 1000000,
-			want:              50,
-		},
-		{
-			name:              "absolute compact window clamps low",
-			compactWindow:     "1",
-			contextWindowSize: 1000000,
-			want:              1,
-		},
-		{
-			name:               "invalid absolute compact window uses full window",
-			compactWindow:      "not-a-number",
-			contextWindowSize:  1000000,
-			compactPctOverride: "75",
-			want:               70,
-		},
-		{
-			name:               "missing context window size uses full window",
-			compactWindow:      "400000",
-			compactPctOverride: "75",
-			want:               70,
-		},
+		{name: "below warning", tokens: 300_000, wantPct: "30", wantWarn: false},
+		{name: "at warning", tokens: 350_000, wantPct: "35", wantWarn: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := contextWarnPct(tt.compactWindow, tt.contextWindowSize, tt.compactPctOverride)
-			if got != tt.want {
-				t.Errorf("contextWarnPct(%q, %d, %q) = %d, want %d",
-					tt.compactWindow,
-					tt.contextWindowSize,
-					tt.compactPctOverride,
-					got,
-					tt.want,
-				)
+			got := Build(Params{
+				LoginType:         "Max",
+				Model:             "Opus",
+				ContextTokens:     tt.tokens,
+				ContextWindowSize: 1_000_000,
+			})
+			if !strings.Contains(got, tt.wantPct+Reset) {
+				t.Errorf("Build() = %q, want ctx %s%%", got, tt.wantPct)
+			}
+			if strings.Contains(got, "⚠️") != tt.wantWarn {
+				t.Errorf("Build() = %q, warning shown = %v, want %v", got, !tt.wantWarn, tt.wantWarn)
 			}
 		})
 	}
@@ -552,11 +500,10 @@ func TestCompactName(t *testing.T) {
 func TestBuild_CacheMiss(t *testing.T) {
 	t.Parallel()
 
-	pct := 25.0
 	base := Params{
-		LoginType:      "Pro",
-		Model:          "Opus",
-		ContextUsedPct: &pct,
+		LoginType:     "Pro",
+		Model:         "Opus",
+		ContextTokens: 250_000, ContextWindowSize: 1_000_000,
 	}
 
 	t.Run("cache miss shows indicator", func(t *testing.T) {
@@ -680,14 +627,13 @@ func TestCwdName(t *testing.T) {
 func TestBuild_ScopedModelSubBars(t *testing.T) {
 	t.Parallel()
 
-	pct := 25.0
 	// The identity segment echoes Model, so keep it clear of the sub-bar
 	// labels below — otherwise the ordering assertion matches the wrong
 	// occurrence of the name.
 	base := Params{
-		LoginType:      "Max",
-		Model:          "Sonnet 4.6",
-		ContextUsedPct: &pct,
+		LoginType:     "Max",
+		Model:         "Sonnet 4.6",
+		ContextTokens: 250_000, ContextWindowSize: 1_000_000,
 	}
 
 	t.Run("renders a sub-bar per scoped model, sorted by name", func(t *testing.T) {
@@ -760,12 +706,11 @@ func TestBuild_ScopedModelSubBars(t *testing.T) {
 func TestBuild_Effort(t *testing.T) {
 	t.Parallel()
 
-	pct := 25.0
 	base := Params{
-		LoginType:      "Max",
-		Model:          "Fable",
-		ContextUsedPct: &pct,
-		Effort:         "high",
+		LoginType:     "Max",
+		Model:         "Fable",
+		ContextTokens: 250_000, ContextWindowSize: 1_000_000,
+		Effort: "high",
 	}
 
 	t.Run("shown when enabled", func(t *testing.T) {

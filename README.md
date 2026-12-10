@@ -160,10 +160,11 @@ Single binary. `main.go` orchestrates the `internal/` packages.
   from 80%) for the 5-hour (`5h`) and weekly (`wk`) quotas, then one per
   scoped model, labelled with a short name (`Fab`, `Op`, `Son`, `Hk`). Extra usage appears as `$used/$limit` (hidden at $0, red
   past 80% of the limit).
-- **Compaction warning:** a yellow `⚠️` once the context bar enters the red zone
-  (50% by default). Claude Code auto-compacts later, around 95% of effective
-  capacity, but warning early gives you time to react. Honors
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`.
+- **Context gauge and compaction warning:** `ctx` is `total_input_tokens` as a
+  share of the full `context_window_size`, not Claude Code's `used_percentage`,
+  which is measured against the auto-compact window (400k on a 1M model). The
+  gauge turns red with a yellow `⚠️` from 350k tokens, 50k before that
+  compaction.
 - **ChatGPT usage (`-codex`):** `GET https://chatgpt.com/backend-api/wham/usage`
   with the login in `~/.codex/auth.json` (or `$CODEX_HOME`), the source Codex's
   `/status` reads. Not a public API. Cached in `/tmp/cc-limitline/codex-usage.json`

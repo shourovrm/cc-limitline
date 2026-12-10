@@ -173,7 +173,6 @@ func flattenJSON(prefix string, m map[string]any) map[string]any {
 func TestParse(t *testing.T) {
 	t.Parallel()
 
-	pct := 42.5
 
 	tests := []struct {
 		name    string
@@ -184,24 +183,24 @@ func TestParse(t *testing.T) {
 		{
 			name: "valid with all fields",
 			input: `{"cwd":"/home/user","model":{"display_name":"Opus"},` +
-				`"context_window":{"context_window_size":1000000,"used_percentage":42.5}}`,
+				`"context_window":{"context_window_size":1000000,"total_input_tokens":425000}}`,
 			want: Data{
 				Cwd: "/home/user",
 				Model: struct {
 					DisplayName string `json:"display_name"`
 				}{DisplayName: "Opus"},
 				ContextWindow: struct {
-					ContextWindowSize int      `json:"context_window_size"`
-					UsedPercentage    *float64 `json:"used_percentage"`
+					ContextWindowSize int `json:"context_window_size"`
+					TotalInputTokens  int `json:"total_input_tokens"`
 					CurrentUsage      *struct {
 						CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 						CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 					} `json:"current_usage"`
-				}{ContextWindowSize: 1000000, UsedPercentage: &pct},
+				}{ContextWindowSize: 1000000, TotalInputTokens: 425000},
 			},
 		},
 		{
-			name:  "used_percentage absent yields nil pointer",
+			name:  "empty context_window yields zero values",
 			input: `{"cwd":"/tmp","model":{"display_name":"Sonnet"},"context_window":{}}`,
 			want: Data{
 				Cwd: "/tmp",
@@ -253,7 +252,7 @@ func TestParse(t *testing.T) {
 		{
 			name: "current_usage with cache tokens",
 			input: `{"cwd":"/tmp","model":{"display_name":"Opus"},` +
-				`"context_window":{"used_percentage":42.5,` +
+				`"context_window":{"total_input_tokens":123489,` +
 				`"current_usage":{"cache_creation_input_tokens":422,` +
 				`"cache_read_input_tokens":123067}}}`,
 			want: Data{
@@ -262,14 +261,14 @@ func TestParse(t *testing.T) {
 					DisplayName string `json:"display_name"`
 				}{DisplayName: "Opus"},
 				ContextWindow: struct {
-					ContextWindowSize int      `json:"context_window_size"`
-					UsedPercentage    *float64 `json:"used_percentage"`
+					ContextWindowSize int `json:"context_window_size"`
+					TotalInputTokens  int `json:"total_input_tokens"`
 					CurrentUsage      *struct {
 						CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 						CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 					} `json:"current_usage"`
 				}{
-					UsedPercentage: &pct,
+					TotalInputTokens: 123489,
 					CurrentUsage: &struct {
 						CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 						CacheReadInputTokens     int `json:"cache_read_input_tokens"`
@@ -339,21 +338,12 @@ func TestParse(t *testing.T) {
 					tt.want.ContextWindow.ContextWindowSize,
 				)
 			}
-			if tt.want.ContextWindow.UsedPercentage == nil {
-				if got.ContextWindow.UsedPercentage != nil {
-					t.Errorf("UsedPercentage = %v, want nil", *got.ContextWindow.UsedPercentage)
-				}
-			} else {
-				if got.ContextWindow.UsedPercentage == nil {
-					t.Fatal("UsedPercentage is nil, want non-nil")
-				}
-				if *got.ContextWindow.UsedPercentage != *tt.want.ContextWindow.UsedPercentage {
-					t.Errorf(
-						"UsedPercentage = %v, want %v",
-						*got.ContextWindow.UsedPercentage,
-						*tt.want.ContextWindow.UsedPercentage,
-					)
-				}
+			if got.ContextWindow.TotalInputTokens != tt.want.ContextWindow.TotalInputTokens {
+				t.Errorf(
+					"TotalInputTokens = %d, want %d",
+					got.ContextWindow.TotalInputTokens,
+					tt.want.ContextWindow.TotalInputTokens,
+				)
 			}
 			if tt.want.ContextWindow.CurrentUsage == nil {
 				if got.ContextWindow.CurrentUsage != nil {
